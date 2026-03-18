@@ -136,16 +136,16 @@ const Purchases = () => {
 
   const sendModalFun = () => {
 
-     // ===== RESET COMMON FIELDS =====
-  setSelectEmployee("");
-  setTicketName("");
-  setPaymentMethod("");
-  setInvoiceNumber("");
-  setNetAmount("");  // resets invoice & totals
-  setSupplier("");
-  setApproved("");
-  setApInvoice("");
-  setReceivedDate("");
+    // ===== RESET COMMON FIELDS =====
+    setSelectEmployee("");
+    setTicketName("");
+    setPaymentMethod("");
+    setInvoiceNumber("");
+    setNetAmount("");  // resets invoice & totals
+    setSupplier("");
+    setApproved("");
+    setApInvoice("");
+    setReceivedDate("");
 
     // reset existing fields
     setSelectEmployee("");
@@ -166,9 +166,9 @@ const Purchases = () => {
     // OPTIONAL: clear totals if stored in state
     setNetAmount("");
 
-      setSupplier("");
-  setPoNumber("");
-  setExpectedDelivery("");
+    setSupplier("");
+    setPoNumber("");
+    setExpectedDelivery("");
 
 
     // close modal
@@ -381,51 +381,6 @@ const Purchases = () => {
   };
 
 
-  ///ticket function 
-  const handleticket = () => {
-    if (Id) {
-      if (cart) {
-
-        try {
-
-          const hexTicket = generateRandomHex();
-          const dbRef = ref(db, `web/pos/${Id}/consumed/`);
-          const newbranchRef = push(dbRef, {
-
-
-            EmployeeID: userAccountName,
-            CashSale: hexTicket,
-            Cart: cart,
-            Date: Date.now()
-
-          });
-          const newCreditKey = newbranchRef.key;
-
-          ticketModalFun()
-          handleCancel()
-          ticketSuccess()
-
-
-          updateStockInDatabase(Id);
-
-
-        }
-        catch {
-          console.log("did not send to DB")
-          ticketModalFun()
-          ticketFail()
-        }
-
-      }
-      else {
-        console.log("did not select employee ")
-        ticketModalFun()
-        ticketFailEmployee()
-      }
-    }
-
-
-  };
 
 
   const [invoiceNumber, setInvoiceNumber] = useState("");
@@ -548,6 +503,53 @@ const Purchases = () => {
       setCartTotal(0)
       sendFail();
 
+    }
+  };
+
+  const handleSendPurchaseOrder = () => {
+    if (!Id) return;
+
+    if (!cart || cart.length === 0) {
+      console.log("Cart is empty or employee not selected");
+      sendModalFun();
+
+      return;
+    }
+
+    try {
+      const dbRef = ref(db, `web/pos/${Id}/lpo/`);
+
+      const newPORef = push(dbRef, {
+        EmployeeID: userAccountName,            // person creating in system
+        Supplier: supplier || "None",
+        PONumber: poNumber || generateRandomHex(),
+        Cart: cart,
+        Total: cartTotal,
+        NetAmount: netAmount || 0,
+        CreatedBy: userAccountName || "N/A",
+        CheckedBy: "N/A",
+        DateChecked: "N/A",
+        ApprovedBy: "N/A",
+        DateApproved: "N/A",
+        AuthorizedBy: "N/A",
+        DateAuthorized: "N/A",
+        Date: Date.now(),
+      });
+
+      const newPOKey = newPORef.key;
+
+      sendModalFun();
+      setCartTotal(0)
+      handleCancel();
+      sendSuccess();
+
+      setReservedCheckoutModal(false)
+    } catch (error) {
+      console.log(error);
+      sendModalFun();
+      setCartTotal(0)
+      setReservedCheckoutModal(false)
+      sendFail();
     }
   };
 
@@ -739,10 +741,7 @@ const Purchases = () => {
   const [filteredTickets, setFilteredTickets] = useState(null);
 
 
-
   const [selectedCashier, setSelectedCashier] = useState("");
-
-
 
   const handleEmployeeClick = (employeeName) => {
     console.log("employeefun", employeeName)
@@ -918,52 +917,119 @@ const Purchases = () => {
 
 
 
-  const handleSendPurchaseOrder = () => {
-    if (!Id) return;
 
-    if (!cart || cart.length === 0) {
-      console.log("Cart is empty or employee not selected");
-      sendModalFun();
 
-      return;
-    }
+
+
+  // ✅ CHECK
+  const handleCheck = async (poKey) => {
+    if (!Id || !poKey) return;
 
     try {
-      const dbRef = ref(db, `web/pos/${Id}/lpo/`);
+      const dbRef = ref(db, `web/pos/${Id}/lpo/${poKey}`);
 
-      const newPORef = push(dbRef, {
-        EmployeeID: userAccountName,            // person creating in system
-        Supplier: supplier || "None",
-        PONumber: poNumber || generateRandomHex(),
-        Cart: cart,
-        Total: cartTotal,
-        NetAmount: netAmount|| 0,
-        CreatedBy: userAccountName || "N/A",
-        CheckedBy: "N/A",
-        ApprovedBy: "N/A",
-        AuthorizedBy: "N/A",
-        DateApproved: "N/A",
-        Date: Date.now(),
+      await update(dbRef, {
+        CheckedBy: userAccountName,
+        DateChecked: Date.now(),
       });
 
-      const newPOKey = newPORef.key;
-
-      sendModalFun();
-      setCartTotal(0)
-      handleCancel();
       sendSuccess();
-
-      setReservedCheckoutModal(false)
     } catch (error) {
       console.log(error);
-      sendModalFun();
-      setCartTotal(0)
-      setReservedCheckoutModal(false)
+      sendFail();
+    }
+  };
+
+  // ✅ APPROVE
+  const handleApprove00 = async (poKey) => {
+    if (!Id || !poKey) return;
+
+    try {
+      const dbRef = ref(db, `web/pos/${Id}/lpo/${poKey}`);
+
+      await update(dbRef, {
+        ApprovedBy: userAccountName,
+        DateApproved: Date.now(),
+      });
+
+      sendSuccess();
+    } catch (error) {
+      console.log(error);
+      sendFail();
+    }
+  };
+
+  // ✅ AUTHORIZE
+  const handleAuthorize = async (poKey) => {
+    if (!Id || !poKey) return;
+
+    try {
+      const dbRef = ref(db, `web/pos/${Id}/lpo/${poKey}`);
+
+      await update(dbRef, {
+        AuthorizedBy: userAccountName,
+        DateAuthorized: Date.now(),
+      });
+
+      sendSuccess();
+    } catch (error) {
+      console.log(error);
       sendFail();
     }
   };
 
 
+  const handleApproveNotes = async (noteKey) => {
+    if (!Id || !noteKey) return;
+
+    try {
+      const dbRef = ref(db, `web/pos/${Id}/notes/${noteKey}`);
+
+      await update(dbRef, {
+        Approved: userAccountName,
+        DateApproved: Date.now(),
+      });
+
+      sendSuccess();
+    } catch (error) {
+      console.log(error);
+      sendFail();
+    }
+  };
+
+  const formatDateTime = (date) => {
+    if (!date || date === "N/A") return "N/A";
+
+    const d = new Date(date);
+
+    return d.toLocaleString("en-GB", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false, // 24-hour format
+    });
+  };
+
+  const handleApproveInvoice = async (invoiceKey) => {
+    if (!Id || !invoiceKey) return;
+
+    try {
+      const dbRef = ref(db, `web/pos/${Id}/invoices/${invoiceKey}`);
+
+      await update(dbRef, {
+        Approved: userAccountName,
+        DateApproved: Date.now(),
+      });
+
+      sendSuccess();
+    } catch (error) {
+      console.log(error);
+      sendFail();
+    }
+  };
 
 
 
@@ -1224,9 +1290,8 @@ const Purchases = () => {
                 >
                   <div className="w-1/10 text-center">Unit</div>
                   <div className="w-2/5 text-center">Name</div>
-                  <div className="w-1/5 text-center">Price (one item)</div>
+                  <div className="w-1/5 text-center">Price</div>
                   <div className="w-1/5 text-center">Total</div>
-
                   <div className="w-1/5 text-center">Actions</div>
                 </div>
 
@@ -1463,9 +1528,7 @@ const Purchases = () => {
                               <p className="font-bold text-sm sm:text-base tracking-wide">
                                 LPO #{ticket.PONumber}
                               </p>
-                              <p className="text-[11px] opacity-60">
-                                {new Date(ticket.Date).toLocaleString("en-GB")}
-                              </p>
+
                             </div>
 
                             {/* CREATED / CHECKED / APPROVED / AUTHORIZED */}
@@ -1474,17 +1537,10 @@ const Purchases = () => {
                               <p>Checked By: {ticket.CheckedBy || "N/A"}</p>
                               <p>Approved By: {ticket.ApprovedBy || "N/A"}</p>
                               <p>Authorized By: {ticket.AuthorizedBy || "N/A"}</p>
-                              <p>Ordered By: {ticket.EmployeeID || "N/A"}</p>
                             </div>
 
                             {/* AMOUNTS */}
-                            <div className="mt-3 flex justify-between items-center">
-
-                              {/* NET (Amount) */}
-                              <p className="text-xs font-medium opacity-90">
-                                Net Amount: KES {Number(ticket.NetAmount || 0).toLocaleString()}
-                              </p>
-
+                            <div className="mt-3 flex justify-end items-center">
                               {/* TOTAL 🔥 */}
                               <p
                                 className={`text-sm font-bold px-3 py-1 rounded-lg shadow-md
@@ -1493,29 +1549,18 @@ const Purchases = () => {
                                     : "bg-green-100 text-green-700"
                                   }`}
                               >
-                             Total : KES {Number(ticket.Total || 0).toLocaleString()}
+                                Total : KES {Number(ticket.Total || 0).toLocaleString()}
                               </p>
                             </div>
 
                             {/* DATES */}
                             <div className="mt-1 text-[10px] opacity-60 flex flex-col gap-[2px]">
-                              <span>Date Approved: {ticket.DateApproved || "N/A"}</span>
+                              <span>Date Created: {formatDateTime(ticket.Date)}</span>
+                              <span>Date Checked: {formatDateTime(ticket.DateChecked)}</span>
+                              <span>Date Approved: {formatDateTime(ticket.DateApproved)}</span>
+                              <span>Date Authorized: {formatDateTime(ticket.DateAuthorized)}</span>
                             </div>
 
-                            {/* STATUS */}
-                            <div className="flex gap-2 mt-2 text-[11px] flex-wrap">
-                              <span
-                                className={`px-2 py-[2px] rounded-full
-                  ${theme === "Dark"
-                                    ? "bg-purple-800 text-purple-200"
-                                    : "bg-purple-100 text-purple-700"
-                                  }`}
-                              >
-                                Approved: {ticket.Approved || "N/A"}
-                              </span>
-                            </div>
-
-                            {/* ACTIONS */}
                             <div className="flex justify-evenly items-center mt-3">
 
                               {/* Receipt */}
@@ -1531,7 +1576,7 @@ const Purchases = () => {
                                   setReceiptModal(true);
                                 }}
                                 className={`px-3 py-1 mx-2 rounded text-xs cursor-pointer shadow-md
-                  ${theme === "Dark"
+      ${theme === "Dark"
                                     ? "bg-blue-800 hover:bg-blue-600 text-white"
                                     : "bg-blue-600 hover:bg-blue-800 text-white"
                                   }`}
@@ -1539,8 +1584,61 @@ const Purchases = () => {
                                 Receipt
                               </div>
 
-                            </div>
+                              {/* CHECK */}
+                              {ticket.CheckedBy === "N/A" && (
+                                <div
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOrderkey(ticket.id);
+                                    handleCheck(ticket.id);
+                                  }}
+                                  className={`px-3 py-1 mx-2 rounded text-xs cursor-pointer shadow-md
+        ${theme === "Dark"
+                                      ? "bg-yellow-700 hover:bg-yellow-500 text-white"
+                                      : "bg-yellow-500 hover:bg-yellow-700 text-white"
+                                    }`}
+                                >
+                                  Check
+                                </div>
+                              )}
 
+                              {/* APPROVE */}
+                              {ticket.ApprovedBy === "N/A" && (
+                                <div
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOrderkey(ticket.id);
+                                    handleApprove00(ticket.id);
+                                  }}
+                                  className={`px-3 py-1 mx-2 rounded text-xs cursor-pointer shadow-md
+        ${theme === "Dark"
+                                      ? "bg-green-700 hover:bg-green-500 text-white"
+                                      : "bg-green-500 hover:bg-green-700 text-white"
+                                    }`}
+                                >
+                                  Approve
+                                </div>
+                              )}
+
+                              {/* AUTHORIZE */}
+                              {ticket.AuthorizedBy === "N/A" && (
+                                <div
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOrderkey(ticket.id);
+                                    handleAuthorize(ticket.id);
+                                  }}
+                                  className={`px-3 py-1 mx-2 rounded text-xs cursor-pointer shadow-md
+        ${theme === "Dark"
+                                      ? "bg-purple-700 hover:bg-purple-500 text-white"
+                                      : "bg-purple-500 hover:bg-purple-700 text-white"
+                                    }`}
+                                >
+                                  Authorize
+                                </div>
+                              )}
+
+                            </div>
                           </button>
 
                         )) : (
@@ -1586,9 +1684,6 @@ const Purchases = () => {
                     </table>
                   </div>
                 </section>
-
-
-
               </div>
             </div>
           </div>
@@ -1668,9 +1763,10 @@ const Purchases = () => {
                               <p className="font-bold text-sm sm:text-base tracking-wide">
                                 INV #{ticket.CashSale}
                               </p>
-                              <p className="text-[11px] opacity-60">
-                                {new Date(ticket.Date).toLocaleString("en-GB")}
-                              </p>
+                              <div className="mt-1 text-[10px] opacity-60 flex flex-col gap-[2px]">
+                                <span>Received On: {formatDateTime(ticket.Date)}</span>
+                                <span>Approved On: {formatDateTime(ticket.DateApproved)}</span>
+                              </div>
                             </div>
 
                             {/* SUPPLIER */}
@@ -1680,17 +1776,14 @@ const Purchases = () => {
 
                             {/* ORDERED BY / RECEIVED BY */}
                             <p className="text-xs opacity-80">
-                              Ordered By: {ticket.EmployeeID || "N/A"}
+                              Received By: {ticket.EmployeeID || "N/A"}
                             </p>
                             <p className="text-xs opacity-80">
-                              Received By: {ticket.ReceiveBy || "N/A"}
+                              Approved By: {ticket.Approved || "N/A"}
                             </p>
 
                             {/* AMOUNTS */}
-                            <div className="mt-2 flex justify-between items-center">
-                              <p className="text-xs opacity-80">
-                                Net Amount: KES {Number(ticket.NetAmount || 0).toLocaleString()}
-                              </p>
+                            <div className="mt-2 flex justify-end items-center">
 
                               <p
                                 className={`text-sm font-bold px-3 py-1 rounded-lg shadow-md
@@ -1701,24 +1794,6 @@ const Purchases = () => {
                               >
                                 Total: KES {Number(ticket.Total || 0).toLocaleString()}
                               </p>
-                            </div>
-
-                            {/* OPTIONAL: DATE APPROVED */}
-                            <p className="text-[10px] opacity-50 mt-1">
-                              Approved On: {ticket.DateApproved || "N/A"}
-                            </p>
-
-                            {/* STATUS */}
-                            <div className="flex gap-2 mt-2 text-[11px]">
-                              <span
-                                className={`px-2 py-[2px] rounded-full
-                  ${theme === "Dark"
-                                    ? "bg-purple-800 text-purple-200"
-                                    : "bg-purple-100 text-purple-700"
-                                  }`}
-                              >
-                                Approved: {ticket.Approved}
-                              </span>
                             </div>
 
                             {/* ACTIONS */}
@@ -1746,7 +1821,7 @@ const Purchases = () => {
                               </div>
 
                               {/* RECEIVE BUTTON */}
-                              {ticket.Approved !== "N/A" && (!ticket.ReceiveBy || ticket.ReceiveBy === "N/A") && (
+                              {ticket.Approved == "N/A" && (
                                 <div
                                   className={`px-3 py-1 rounded text-xs font-medium shadow-md
                     ${theme === "Dark"
@@ -1755,10 +1830,10 @@ const Purchases = () => {
                                     }`}
                                   onClick={() => {
                                     setOrderkey(ticket.id);
-                                    setReceiveModal(true);
+                                    handleApproveInvoice(ticket.id)
                                   }}
                                 >
-                                  Receive
+                                  Approve
                                 </div>
                               )}
 
@@ -1893,9 +1968,11 @@ const Purchases = () => {
                               <p className="font-bold text-sm sm:text-base tracking-wide">
                                 GRN #{ticket.GRNNumber}
                               </p>
-                              <p className="text-[11px] opacity-60">
-                                {new Date(ticket.DateCreated).toLocaleString("en-GB")}
-                              </p>
+
+                              <div className="mt-1 text-[10px] opacity-60 flex flex-col gap-[2px]">
+                                <span>Received On: {formatDateTime(ticket.ReceivedDate)}</span>
+                                <span>Approved On: {formatDateTime(ticket.DateApproved)}</span>
+                              </div>
                             </div>
 
                             {/* SUPPLIER / AP INVOICE */}
@@ -1911,12 +1988,13 @@ const Purchases = () => {
                               Received By: {ticket.EmployeeID || "N/A"}
                             </p>
 
+                            <p className="text-xs opacity-80">
+                              Approved By: {ticket.Approved || "N/A"}
+                            </p>
 
                             {/* AMOUNTS */}
-                            <div className="mt-2 flex justify-between items-center">
-                              <p className="text-xs opacity-80">
-                                Net Amount: KES {Number(ticket.NetAmount || 0).toLocaleString()}
-                              </p>
+                            <div className="mt-2 flex justify-end items-center">
+
                               <p
                                 className={`text-sm font-bold px-3 py-1 rounded-lg shadow-md
                   ${theme === "Dark"
@@ -1928,33 +2006,6 @@ const Purchases = () => {
                               </p>
                             </div>
 
-                            {/* DATES */}
-                            <div className="mt-1 text-[10px] opacity-60 flex flex-col gap-[2px]">
-                              <span>Approved On: {ticket.DateApproved || "N/A"}</span>
-                              <span>Received On: {ticket.ReceivedDate || "N/A"}</span>
-                            </div>
-
-                            {/* STATUS */}
-                            <div className="flex gap-2 mt-2 text-[11px] flex-wrap">
-                              <span
-                                className={`px-2 py-[2px] rounded-full
-                  ${theme === "Dark"
-                                    ? "bg-purple-800 text-purple-200"
-                                    : "bg-purple-100 text-purple-700"
-                                  }`}
-                              >
-                                Approved: {ticket.Approved}
-                              </span>
-                              <span
-                                className={`px-2 py-[2px] rounded-full
-                  ${theme === "Dark"
-                                    ? "bg-green-800 text-green-200"
-                                    : "bg-green-100 text-green-700"
-                                  }`}
-                              >
-                                Received: {ticket.ReceivedDate ? "Yes" : "N/A"}
-                              </span>
-                            </div>
 
                             {/* ACTIONS */}
                             <div className="flex justify-evenly items-center mt-3">
@@ -1980,8 +2031,7 @@ const Purchases = () => {
                                 Receipt
                               </div>
 
-                              {/* RECEIVE BUTTON */}
-                              {ticket.Approved !== "N/A" && !ticket.ReceivedDate && (
+                              {ticket.Approved == "N/A" && (
                                 <div
                                   className={`px-3 py-1 rounded text-xs font-medium shadow-md
                     ${theme === "Dark"
@@ -1990,10 +2040,10 @@ const Purchases = () => {
                                     }`}
                                   onClick={() => {
                                     setOrderkey(ticket.id);
-                                    setReceiveModal(true);
+                                    handleApproveNotes(ticket.id)
                                   }}
                                 >
-                                  Receive
+                                  Approve
                                 </div>
                               )}
 
@@ -2011,6 +2061,8 @@ const Purchases = () => {
                     </div>
                   </div>
                 </aside>
+
+
                 {/* RIGHT COLUMN: Items Section */}
                 <section className="w-full sm:w-1/2   p-6 h-screen flex flex-col overflow-y-auto">
                   <div className="flex justify-between items-center mb-6">
@@ -2481,7 +2533,7 @@ const Purchases = () => {
 
             {/* ✅ TOTAL (AUTO CALCULATED) */}
             <div className="mt-3 font-bold text-md sm:text-lg">
-               Total: Ksh{" "}
+              Total: Ksh{" "}
               {cartTotal.toLocaleString(undefined, {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
@@ -2677,7 +2729,7 @@ const Purchases = () => {
 
             {/* ✅ TOTAL (AUTO CALCULATED) */}
             <div className="mt-3 font-bold text-md sm:text-lg">
-             Total: Ksh{" "}
+              Total: Ksh{" "}
               {cartTotal.toLocaleString(undefined, {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
@@ -2714,7 +2766,7 @@ const Purchases = () => {
 
       {/* Auto-Close Modals */}
       {sendModalSuccess && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-80">
+        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-80 z-50">
           <div className={` p-6 rounded-xl 
                     
                      ${theme === "Dark"
@@ -2732,7 +2784,7 @@ const Purchases = () => {
       )}
 
       {sendModalFail && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-80">
+        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-80 z-50">
           <div className={` p-6 rounded-xl 
                     
                      ${theme === "Dark"
@@ -2749,7 +2801,7 @@ const Purchases = () => {
       )}
 
       {sendModalFailTotal && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-80">
+        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-80 z-50">
           <div className={` p-6 rounded-xl 
                     
                      ${theme === "Dark"
